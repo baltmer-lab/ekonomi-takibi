@@ -19,6 +19,8 @@ button[aria-pressed=true]{border-color:var(--acc);box-shadow:inset 0 0 0 1px var
 #stage{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:2px 4px}
 #mini{display:none}#note:empty{display:none}#note{margin:0;padding:0 4px}
 #wrap{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden}
+#sb{flex:none;position:relative;height:22px;margin:2px 0;background:var(--bg);border:1px solid var(--line);border-radius:11px;touch-action:none;cursor:pointer}
+#thumb{position:absolute;top:2px;bottom:2px;min-width:36px;background:var(--acc);border-radius:9px;cursor:grab;display:flex;align-items:center;justify-content:center;color:var(--card);font-size:11px;user-select:none}
 canvas{display:block;width:100%;touch-action:none}
 #side{width:clamp(230px,30%,340px);flex:none;display:flex;flex-direction:column;min-height:0;background:var(--card);border:1px solid var(--line);border-radius:8px}
 #tabs{display:flex;flex:none;border-bottom:1px solid var(--line)}
@@ -49,7 +51,7 @@ table{width:100%;border-collapse:collapse;margin:8px 0;font-variant-numeric:tabu
  <div class="grp end"><button id="menu" aria-expanded="false">☰ Menü</button><button id="full">⛶ Tam ekran</button></div>
 </header>
 <div id="main">
- <section id="stage"><div id="mini"></div><p class="mut" id="note" role="status"></p><div id="wrap"><canvas id="cv" aria-label="Ekonomi grafiği"></canvas></div></section>
+ <section id="stage"><div id="mini"></div><p class="mut" id="note" role="status"></p><div id="wrap"><canvas id="cv" aria-label="Ekonomi grafiği"></canvas></div><div id="sb" role="scrollbar" tabindex="0" aria-label="Zamanda kaydır" aria-controls="cv" aria-orientation="horizontal" aria-valuemin="0" aria-valuemax="100"><div id="thumb">⇆</div></div></section>
  <aside id="side">
   <nav id="tabs" role="tablist"><button data-t="s" role="tab">Seriler</button><button data-t="c" role="tab">Krizler</button><button data-t="e" role="tab">Seçimler</button><button data-t="a" role="tab">Ayarlar</button></nav>
   <div class="tab" id="tab-s"><div class="row" id="series"></div><div id="read"></div>
@@ -58,7 +60,7 @@ table{width:100%;border-collapse:collapse;margin:8px 0;font-variant-numeric:tabu
   <div class="tab" id="tab-e" hidden><div class="row" id="eopt"></div><div class="det" id="edet"></div><div class="list" id="elist"></div></div>
   <div class="tab" id="tab-a" hidden><div class="row" id="opts"></div>
    <p class="mut">Son günlük veri: <span id="last"></span></p><p class="mut" id="live" role="status"></p><div class="row"><button id="upd">Fiyatları güncelle</button></div>
-   <p class="mut">Parmağını grafikte sağa sola gezdir: o tarihin değerleri görünür. İki parmak: yakınlaştır ve kaydır. Bilgisayarda tekerlek yakınlaştırır, Shift + tekerlek kaydırır.</p>
+   <p class="mut">Parmağını grafikte sağa sola gezdir: o tarihin değerleri görünür. İki parmak: yakınlaştır ve kaydır. Alttaki çubuk zamanda sağa sola kaydırır (önce yakınlaştır; tüm dönem açıkken kayacak yer yoktur). Bilgisayarda tekerlek yakınlaştırır; Ctrl + tekerlek veya Ctrl + sürükleme kaydırır. Sağdaki renkli kutular güncel değerlerdir.</p>
 <h2>Veriler hakkında</h2>
 <p class="mut">Altın/Gümüş oranı ons altın fiyatının ons gümüş fiyatına bölümüdür; dolar kurundan etkilenmez. Yükselmesi altının gümüşe göre pahalandığını, düşmesi gümüşün altına göre pahalandığını gösterir. Dolar/TL: FRED aylık ortalama (2000–Kas 2026). Altın ve gümüş: uluslararası aylık ortalama ons fiyatı (datasets/gold-prices, datasets/silver-prices). Gram TL = ons ÷ 31,1035 × dolar kuru; Kapalıçarşı fiyatı primler nedeniyle farklı olabilir. Mart 2024'ten itibaren günlük veri: fawazahmed0/currency-api. Enflasyon: Eurostat uyumlaştırılmış tüketici fiyat endeksi (FRED, 2003'ten itibaren); TÜİK TÜFE'den az farklı olabilir. Kasım 2026, TÜİK aylık %1,11 ile eklendi. Enflasyon aylık açıklandığı için günlük görünümde ay boyunca sabit kalır. 2000–2004 kurları yeni TL cinsindendir. Kur, altın ve gümüş, dosya normal tarayıcıda internet varken açıldığında güncellenir (günde bir yeni değer; anlık borsa fiyatı değildir). Claude içindeki sayfa güncellenemez. Enflasyon otomatik güncellenmez; son TÜFE verisi Kasım 2026.</p>
   </div>
@@ -126,6 +128,7 @@ const iso=t=>new Date(t).toISOString().slice(0,10);
 const full=t=>new Date(t).toLocaleDateString('tr-TR',{timeZone:'UTC',day:'numeric',month:'long',year:'numeric',weekday:'long'});
 const col=k=>k;
 const price=(k,v)=>k==='gs'?num(v,1):k==='yoy'?'%'+num(v,1):k==='cpi'?num(v,2):k==='pw'?num(v):k==='tl'?num(v,4)+' $':num(v,2)+' TL';
+const short=(k,v)=>k==='yoy'?'%'+num(v,1):k==='gs'?num(v,1):k==='cpi'?num(v,1):k==='pw'?num(v):k==='tl'?num(v,4)+' $':num(v,v>=1000?0:2)+' TL';
 const rv=i=>val==='pct'?(i<100?'−%':'+%')+num(Math.abs(i-100),1):'endeks '+num(i,1);
 function at(t){const d=t>=DMIN,r=near(d?daily:monthly,t),o={t:r.t,d,v:{},old:{}};
  for(const s of S){let x=r;if(x[s.k]==null)x=[...monthly].reverse().find(m=>m.t<=t&&m[s.k]!=null);o.v[s.k]=x?x[s.k]:null;if(x&&x!==r)o.old[s.k]=x.t}return o}
@@ -190,12 +193,12 @@ function draw(){controls();
   on.forEach(s=>panels.push({s:[s],r:[],rel,h:each,title:s.n+(val==='real'?' ('+s.u+')':val==='pct'?' · % değişim':' · endeks')}));
   if(gs.on)panels.push({s:[gs],r:[],h:each,title:'Altın/Gümüş oranı (XAU/XAG)',avg:true,yoy:true});
   if(yoy.on)panels.push({s:[yoy],r:[],h:each,title:'Yıllık enflasyon (%)',yoy:true})}
- const W=cv.clientWidth,L=46,two=panels.some(p=>p.r.length),R=two?30:6,H=panels.reduce((h,p)=>h+p.h+20+(p.r.length?14:0),0)+56,dpr=devicePixelRatio||1;
+ const W=cv.clientWidth,L=46,two=panels.some(p=>p.r.length),G=W<480?64:76,R=(two?30:6)+G,H=panels.reduce((h,p)=>h+p.h+20+(p.r.length?14:0),0)+56,dpr=devicePixelRatio||1;
  cv.width=W*dpr;cv.height=H*dpr;cv.style.height=H+'px';g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,W,H);
  g.font='11px system-ui';
  const X=t=>L+(t-a)/(b-a||1)*(W-L-R),bottom=H-56;geo={L,R,W,X,bottom};
  if(showE)for(const e of E)if(e[1]){const x0=Math.max(L,X(T(e[1]))),x1=Math.min(W-R,X(T(e[0])));if(x1>x0){g.fillStyle=css('band');g.fillRect(x0,0,x1-x0,bottom)}}
- let top=0;const sel=cur!=null&&cur>=a&&cur<=b?at(cur):null,tags=[];
+ let top=0;const sel=cur!=null&&cur>=a&&cur<=b?at(cur):null,tags=[],nowV=at(MAX),now=[];
  for(const p of panels){const extraH=p.r.length?14:0,y0=top+20+extraH,h=p.h-6;top+=p.h+20+extraH;
   const lines=p.s.map(s=>{const inR=view.filter(r=>r.t>=a&&r[s.k]!=null),base=p.rel?(inR[0]||{})[s.k]:null;
    return{s,base,pts:view.filter(r=>r[s.k]!=null).map(r=>[r.t,p.rel?r[s.k]/base*100:r[s.k]])}});
@@ -222,6 +225,12 @@ function draw(){controls();
   if(p.avg){const m=vals.reduce((x,y)=>x+y)/vals.length,c=css('gs'),t='Dönem ort. '+num(m,1);g.strokeStyle=c;g.lineWidth=1;g.setLineDash([6,4]);g.beginPath();g.moveTo(L,Y(m));g.lineTo(W-R,Y(m));g.stroke();g.setLineDash([]);
    g.textAlign='left';g.fillStyle=css('card');g.fillRect(L+3,Y(m)-15,g.measureText(t).width+6,13);g.fillStyle=c;g.fillText(t,L+6,Y(m)-5)}
   g.restore();
+  {const list=[];const put=(k,pv,Yf)=>{const v=nowV.v[k];if(v==null||!isFinite(pv))return;list.push({k,y:Math.max(y0,Math.min(y0+h,Yf(pv))),text:short(k,v)})};
+   for(const ln of lines){const k=ln.s.k;put(k,p.rel?nowV.v[k]/ln.base*100:nowV.v[k],Y)}
+   if(Y2)for(const ln of right)put(ln.s.k,nowV.v[ln.s.k],Y2);
+   list.sort((m,n)=>m.y-n.y);let prev=y0-17;for(const q of list){q.ly=Math.max(q.y,prev+16);prev=q.ly}
+   let max=y0+h;for(let i=list.length-1;i>=0;i--){list[i].ly=Math.min(list[i].ly,max);max=list[i].ly-16}
+   now.push({top:y0-6,list})}
   if(sel){const list=[];for(const ln of lines){const k=ln.s.k,v=sel.v[k];if(v==null)continue;const pv=p.rel?v/ln.base*100:v;if(!isFinite(pv))continue;
     list.push({k,y:Math.max(y0,Math.min(y0+h,Y(pv))),text:p.rel?price(k,v)+' · '+rv(pv):price(k,v)})}
    if(Y2)for(const ln of right){const k=ln.s.k,v=sel.v[k];if(v!=null)list.push({k,y:Math.max(y0,Math.min(y0+h,Y2(v))),text:price(k,v)})}
@@ -229,8 +238,12 @@ function draw(){controls();
    let max=y0+h;for(let i=list.length-1;i>=0;i--){list[i].ly=Math.min(list[i].ly,max);max=list[i].ly-17}
    tags.push(...list)}}
  g.fillStyle=css('mut');g.textAlign='center';
- const n=Math.max(2,Math.floor((W-L)/85));
+ const n=Math.max(2,Math.floor((W-L-R)/70));
  for(let i=0;i<n;i++){const t=a+(b-a)*(i+.5)/n;g.fillText(fmtD(t,b-a>3000*DAY?'y':b-a>200*DAY?'m':'d'),X(t),bottom+12)}
+ // güncel fiyatlar
+ g.textAlign='left';for(const [i,p] of now.entries()){const x=W-G+3;if(!i){g.font='bold 10px system-ui';g.fillStyle=css('fg');g.fillText('Güncel',x,10)}
+  g.font='bold 11px system-ui';for(const q of p.list){const c=css(col(q.k));g.fillStyle=c;g.fillRect(x,q.ly-7.5,G-4,15);g.fillStyle=css('card');g.fillText(q.text,x+3,q.ly+4,G-9)}}
+ g.font='11px system-ui';sbar();
  // işaretler
  hits=[];const mark=(t,type,e,y)=>{if(t<a||t>b)return;const x=X(t);g.strokeStyle=g.fillStyle=css(type==='e'?'el':'cr');
   g.globalAlpha=.45;g.setLineDash([3,3]);g.beginPath();g.moveTo(x,10);g.lineTo(x,y-7);g.stroke();g.setLineDash([]);g.globalAlpha=1;
@@ -239,7 +252,7 @@ function draw(){controls();
  if(showC)C.forEach(c=>mark(T(c[0]),'c',c,bottom+45));
  if(cur!=null&&cur>=a&&cur<=b){g.strokeStyle=css('fg');g.lineWidth=1;g.beginPath();g.moveTo(X(cur),10);g.lineTo(X(cur),bottom);g.stroke();
   const x=X(cur),right=x<(L+W)/2;g.font='bold 12px system-ui';g.textAlign='left';
-  for(const q of tags){const c=css(col(q.k)),tw=g.measureText(q.text).width+10,fitR=x+9+tw<=W-2,fitL=x-9-tw>=2,tx=(right&&fitR)||!fitL?Math.min(x+9,W-2-tw):x-9-tw;
+  for(const q of tags){const c=css(col(q.k)),tw=g.measureText(q.text).width+10,fitR=x+9+tw<=W-G-2,fitL=x-9-tw>=2,tx=(right&&fitR)||!fitL?Math.min(x+9,W-G-2-tw):x-9-tw;
    g.fillStyle=c;g.strokeStyle=css('card');g.lineWidth=2;g.beginPath();g.arc(x,q.y,4.5,0,7);g.fill();g.stroke();
    g.fillStyle=css('card');g.fillRect(tx,q.ly-8,tw,16);g.strokeStyle=c;g.lineWidth=1.5;g.strokeRect(tx,q.ly-8,tw,16);g.fillStyle=c;g.fillText(q.text,tx+5,q.ly+4)}
   const d=sel.d?fmtD(sel.t):fmtD(sel.t,'m'),dw=g.measureText(d).width+12,dx=Math.max(L,Math.min(x-dw/2,W-R-dw));
@@ -262,24 +275,36 @@ function readout(){const inR=view.filter(r=>r.t>=a);$('day').value=cur==null?'':
 const P=new Map();let start=null,moved=false;
 const tAt=x=>a+(x-geo.L)/(geo.W-geo.L-geo.R)*(b-a);
 function setR(x,y){const lim=freq==='d'||freq==='w'?DMIN:MIN,min=(freq==='y'?1100:freq==='m'?150:freq==='w'?50:14)*DAY;
- let s=Math.min(Math.max(y-x,min),MAX-lim),c=(x+y)/2;x=Math.max(lim,Math.min(c-s/2,MAX-s));a=x;b=x+s;draw()}
+ let s=Math.min(Math.max(y-x,min),MAX-lim),c=(x+y)/2;x=Math.max(lim,Math.min(c-s/2,MAX-s));a=x;b=x+s;later()}
 const pos=e=>{const r=cv.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};
+const low=()=>freq==='d'||freq==='w'?DMIN:MIN;
+function sbar(){const all=MAX-low(),w=Math.min(1,(b-a)/all),W=$('sb').clientWidth-4,tw=Math.max(36,w*W),f=all>b-a?(a-low())/(all-(b-a)):0;
+ $('thumb').style.width=tw+'px';$('thumb').style.left=2+Math.max(0,Math.min(1,f))*(W-tw)+'px';$('sb').setAttribute('aria-valuenow',Math.round(f*100))}
+function panTo(f){const s=b-a,x=low()+Math.max(0,Math.min(1,f))*(MAX-low()-s);setR(x,x+s)}
+let drag=null,panKey=false;
+$('sb').onpointerdown=e=>{e.preventDefault();$('sb').setPointerCapture(e.pointerId);const r=$('sb').getBoundingClientRect(),t=$('thumb').getBoundingClientRect();
+ const off=e.clientX>=t.left&&e.clientX<=t.right?e.clientX-t.left:t.width/2;drag={off,left:r.left+2,room:r.width-4-t.width};panTo((e.clientX-drag.left-off)/(drag.room||1))};
+$('sb').onpointermove=e=>{if(drag)panTo((e.clientX-drag.left-drag.off)/(drag.room||1))};
+$('sb').onpointerup=$('sb').onpointercancel=()=>drag=null;
+$('sb').onkeydown=e=>{const d={ArrowLeft:-1,ArrowRight:1}[e.key];if(d){e.preventDefault();const s=(b-a)*.2*d;setR(a+s,b+s)}};
 // tek parmak: tarih gezdir · iki parmak: yakınlaştır ve kaydır
 let multi=false,frame=0;
 const later=()=>{if(!frame)frame=requestAnimationFrame(()=>{frame=0;draw()})};
 function scrub(x){const t=Math.max(a,Math.min(b,tAt(x))),d=Math.max(a,Math.min(b,Math.floor(t/DAY)*DAY));if(d!==cur){cur=d;later()}}
 function snap(){const v=[...P.values()];start={a,b,x:v[0]?.[0],y:v[0]?.[1],d:v[1]?Math.abs(v[0][0]-v[1][0]):0,mid:v[1]?tAt((v[0][0]+v[1][0])/2):0}}
-cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);P.set(e.pointerId,pos(e));if(P.size===1){moved=false;multi=false}else multi=true;snap()};
+cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);P.set(e.pointerId,pos(e));if(P.size===1){moved=false;multi=false;panKey=e.ctrlKey||e.metaKey||e.button===1}else multi=true;snap()};
+cv.oncontextmenu=e=>e.preventDefault();cv.onmousedown=e=>{if(e.button===1)e.preventDefault()};
 cv.onpointermove=e=>{if(!P.has(e.pointerId))return;const q=pos(e);P.set(e.pointerId,q);const v=[...P.values()];
  if(v.length>1){moved=true;const k=Math.max(20,start.d)/Math.max(20,Math.abs(v[0][0]-v[1][0])),span=(start.b-start.a)*k,
    f=((v[0][0]+v[1][0])/2-geo.L)/(geo.W-geo.L-geo.R),x=start.mid-f*span;setR(x,x+span)}
+ else if(!multi&&panKey){moved=true;const dt=(q[0]-start.x)/(geo.W-geo.L-geo.R)*(start.b-start.a);setR(start.a-dt,start.b-dt)}
  else if(!multi){const dx=Math.abs(q[0]-start.x),dy=Math.abs(q[1]-start.y);if(moved||(dx>4&&dx>dy)){moved=true;scrub(q[0])}}};
-cv.onpointerup=e=>{const q=pos(e);P.delete(e.pointerId);if(P.size){snap();return}if(moved||multi)return;
+cv.onpointerup=e=>{const q=pos(e);P.delete(e.pointerId);if(P.size){snap();return}if(moved||multi||panKey)return;
  const h=hits.map(h=>[Math.hypot(h.x-q[0],h.y-q[1]),h]).sort((x,y)=>x[0]-y[0])[0];
  if(h&&h[0]<16)open(h[1]);else if(q[0]>=geo.L-8)scrub(q[0])};
 cv.onpointercancel=e=>{P.delete(e.pointerId);if(P.size)snap()};
 cv.addEventListener('wheel',e=>{e.preventDefault();
- if(e.shiftKey||Math.abs(e.deltaX)>Math.abs(e.deltaY)){const dt=(e.deltaX||e.deltaY)/(geo.W-geo.L-geo.R)*(b-a);setR(a+dt,b+dt);return}
+ if(e.ctrlKey||e.metaKey||e.shiftKey||Math.abs(e.deltaX)>Math.abs(e.deltaY)){const dt=(e.deltaX||e.deltaY)/(geo.W-geo.L-geo.R)*(b-a);setR(a+dt,b+dt);return}
  const t=tAt(pos(e)[0]),k=e.deltaY>0?1.2:1/1.2;setR(t-(t-a)*k,t+(b-t)*k)},{passive:false});
 $('day').onchange=()=>{const t=T($('day').value);if(!isNaN(t))pick(t)};
 $('day').min=iso(MIN);$('day').max=iso(MAX);
