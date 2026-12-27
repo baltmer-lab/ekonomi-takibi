@@ -129,6 +129,8 @@ const full=t=>new Date(t).toLocaleDateString('tr-TR',{timeZone:'UTC',day:'numeri
 const col=k=>k;
 const price=(k,v)=>k==='gs'?num(v,1):k==='yoy'?'%'+num(v,1):k==='cpi'?num(v,2):k==='pw'?num(v):k==='tl'?num(v,4)+' $':num(v,2)+' TL';
 const short=(k,v)=>k==='yoy'?'%'+num(v,1):k==='gs'?num(v,1):k==='cpi'?num(v,1):k==='pw'?num(v):k==='tl'?num(v,4)+' $':num(v,v>=1000?0:2)+' TL';
+const NAMES={usd:'Dolar',au:'Altın',ag:'Gümüş',cpi:'TÜFE',tl:'TL',pw:'Alım g.',gs:'XAU/XAG',yoy:'Enf.'};
+const tagNow=(k,v)=>NAMES[k]+' '+short(k,v).replace(' TL','₺');
 const rv=i=>val==='pct'?(i<100?'−%':'+%')+num(Math.abs(i-100),1):'endeks '+num(i,1);
 function at(t){const d=t>=DMIN,r=near(d?daily:monthly,t),o={t:r.t,d,v:{},old:{}};
  for(const s of S){let x=r;if(x[s.k]==null)x=[...monthly].reverse().find(m=>m.t<=t&&m[s.k]!=null);o.v[s.k]=x?x[s.k]:null;if(x&&x!==r)o.old[s.k]=x.t}return o}
@@ -193,7 +195,7 @@ function draw(){controls();
   on.forEach(s=>panels.push({s:[s],r:[],rel,h:each,title:s.n+(val==='real'?' ('+s.u+')':val==='pct'?' · % değişim':' · endeks')}));
   if(gs.on)panels.push({s:[gs],r:[],h:each,title:'Altın/Gümüş oranı (XAU/XAG)',avg:true,yoy:true});
   if(yoy.on)panels.push({s:[yoy],r:[],h:each,title:'Yıllık enflasyon (%)',yoy:true})}
- const W=cv.clientWidth,L=46,two=panels.some(p=>p.r.length),G=W<480?64:76,R=(two?30:6)+G,H=panels.reduce((h,p)=>h+p.h+20+(p.r.length?14:0),0)+56,dpr=devicePixelRatio||1;
+ const W=cv.clientWidth,L=46,two=panels.some(p=>p.r.length),NOWF='600 9px system-ui',G=(()=>{const n=at(MAX),f=g.font;g.font=NOWF;const w=S.filter(s=>s.on&&n.v[s.k]!=null).map(s=>g.measureText(tagNow(s.k,n.v[s.k])).width);g.font=f;return Math.ceil(Math.max(28,...w))+9})(),R=(two?30:6)+G,H=panels.reduce((h,p)=>h+p.h+20+(p.r.length?14:0),0)+56,dpr=devicePixelRatio||1;
  cv.width=W*dpr;cv.height=H*dpr;cv.style.height=H+'px';g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,W,H);
  g.font='11px system-ui';
  const X=t=>L+(t-a)/(b-a||1)*(W-L-R),bottom=H-56;geo={L,R,W,X,bottom};
@@ -225,11 +227,11 @@ function draw(){controls();
   if(p.avg){const m=vals.reduce((x,y)=>x+y)/vals.length,c=css('gs'),t='Dönem ort. '+num(m,1);g.strokeStyle=c;g.lineWidth=1;g.setLineDash([6,4]);g.beginPath();g.moveTo(L,Y(m));g.lineTo(W-R,Y(m));g.stroke();g.setLineDash([]);
    g.textAlign='left';g.fillStyle=css('card');g.fillRect(L+3,Y(m)-15,g.measureText(t).width+6,13);g.fillStyle=c;g.fillText(t,L+6,Y(m)-5)}
   g.restore();
-  {const list=[];const put=(k,pv,Yf)=>{const v=nowV.v[k];if(v==null||!isFinite(pv))return;list.push({k,y:Math.max(y0,Math.min(y0+h,Yf(pv))),text:short(k,v)})};
+  {const list=[];const put=(k,pv,Yf)=>{const v=nowV.v[k];if(v==null||!isFinite(pv))return;list.push({k,y:Math.max(y0,Math.min(y0+h,Yf(pv))),text:tagNow(k,v)})};
    for(const ln of lines){const k=ln.s.k;put(k,p.rel?nowV.v[k]/ln.base*100:nowV.v[k],Y)}
    if(Y2)for(const ln of right)put(ln.s.k,nowV.v[ln.s.k],Y2);
-   list.sort((m,n)=>m.y-n.y);let prev=y0-17;for(const q of list){q.ly=Math.max(q.y,prev+16);prev=q.ly}
-   let max=y0+h;for(let i=list.length-1;i>=0;i--){list[i].ly=Math.min(list[i].ly,max);max=list[i].ly-16}
+   list.sort((m,n)=>m.y-n.y);let prev=y0-17;for(const q of list){q.ly=Math.max(q.y,prev+13);prev=q.ly}
+   let max=y0+h;for(let i=list.length-1;i>=0;i--){list[i].ly=Math.min(list[i].ly,max);max=list[i].ly-13}
    now.push({top:y0-6,list})}
   if(sel){const list=[];for(const ln of lines){const k=ln.s.k,v=sel.v[k];if(v==null)continue;const pv=p.rel?v/ln.base*100:v;if(!isFinite(pv))continue;
     list.push({k,y:Math.max(y0,Math.min(y0+h,Y(pv))),text:p.rel?price(k,v)+' · '+rv(pv):price(k,v)})}
@@ -241,8 +243,9 @@ function draw(){controls();
  const n=Math.max(2,Math.floor((W-L-R)/70));
  for(let i=0;i<n;i++){const t=a+(b-a)*(i+.5)/n;g.fillText(fmtD(t,b-a>3000*DAY?'y':b-a>200*DAY?'m':'d'),X(t),bottom+12)}
  // güncel fiyatlar
- g.textAlign='left';for(const [i,p] of now.entries()){const x=W-G+3;if(!i){g.font='bold 10px system-ui';g.fillStyle=css('fg');g.fillText('Güncel',x,10)}
-  g.font='bold 11px system-ui';for(const q of p.list){const c=css(col(q.k));g.fillStyle=c;g.fillRect(x,q.ly-7.5,G-4,15);g.fillStyle=css('card');g.fillText(q.text,x+3,q.ly+4,G-9)}}
+ g.textAlign='left';for(const [i,p] of now.entries()){const x=W-G+3;if(!i){g.font='bold 9px system-ui';g.fillStyle=css('fg');g.fillText('Güncel',x,bottom+12)}
+  g.font=NOWF;for(const q of p.list){const c=css(col(q.k)),tw=g.measureText(q.text).width+6;g.globalAlpha=.75;g.fillStyle=css('card');g.fillRect(x,q.ly-6,tw,12);g.globalAlpha=1;
+   g.strokeStyle=c;g.lineWidth=1;g.strokeRect(x+.5,q.ly-6,tw-1,12);g.fillStyle=c;g.fillText(q.text,x+3,q.ly+3.2)}}
  g.font='11px system-ui';sbar();
  // işaretler
  hits=[];const mark=(t,type,e,y)=>{if(t<a||t>b)return;const x=X(t);g.strokeStyle=g.fillStyle=css(type==='e'?'el':'cr');
